@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>あさの チェック</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: #FAF3E7;
+    color: #3A2E22;
+    min-height: 100vh;
+    padding: 20px 14px 40px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  h1 {
+    text-align: center;
+    font-size: clamp(28px, 6vw, 42px);
+    margin: 8px 0 2px;
+  }
+  .today {
+    text-align: center;
+    font-size: clamp(18px, 3.6vw, 22px);
+    color: #6B5B49;
+    margin-bottom: 20px;
+  }
+  h2 {
+    font-size: clamp(21px, 4.4vw, 27px);
+    color: #2F5D3A;
+    border-left: 8px solid #2F5D3A;
+    padding-left: 10px;
+    margin: 26px 0 12px;
+  }
+  .numgrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 10px;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  .numbtn {
+    font-size: 26px;
+    font-weight: bold;
+    padding: 16px 0;
+    background: #FFFDF8;
+    color: #3A2E22;
+    border: 3px solid #C9BBA0;
+    border-radius: 16px;
+    min-height: 64px;
+  }
+  .numbtn:active { transform: scale(0.96); }
+  .numbtn.sel {
+    background: #2F5D3A;
+    border-color: #2F5D3A;
+    color: #FFFDF8;
+  }
+  .checkrow {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    text-align: left;
+    font-size: clamp(22px, 4.6vw, 28px);
+    font-weight: bold;
+    background: #FFFDF8;
+    border: 3px solid #C9BBA0;
+    border-radius: 18px;
+    padding: 18px 20px;
+    margin-bottom: 12px;
+    min-height: 76px;
+    color: #3A2E22;
+  }
+  .checkrow:active { transform: scale(0.98); }
+  .checkrow .box {
+    flex: 0 0 auto;
+    width: 44px; height: 44px;
+    border: 3px solid #C9BBA0;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 30px;
+    color: #FFFDF8;
+    background: #FFFDF8;
+  }
+  .checkrow.sel { border-color: #2F5D3A; }
+  .checkrow.sel .box { background: #2F5D3A; border-color: #2F5D3A; }
+  .weather {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px;
+  }
+  .wbtn {
+    font-size: clamp(21px, 4.4vw, 26px);
+    font-weight: bold;
+    background: #FFFDF8;
+    border: 3px solid #C9BBA0;
+    border-radius: 18px;
+    padding: 16px 8px;
+    min-height: 92px;
+    color: #3A2E22;
+  }
+  .wbtn .emo { font-size: 40px; display: block; margin-bottom: 4px; }
+  .wbtn:active { transform: scale(0.96); }
+  .wbtn.sel { background: #2F5D3A; border-color: #2F5D3A; color: #FFFDF8; }
+  .submitarea {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 16px;
+    margin-top: 34px;
+  }
+  .msg { font-size: 19px; color: #B3402A; font-weight: bold; }
+  #submitBtn {
+    font-size: clamp(28px, 6vw, 36px);
+    font-weight: bold;
+    background: #2F5D3A;
+    color: #FFFDF8;
+    border: none;
+    border-radius: 999px;
+    padding: 22px 52px;
+    box-shadow: 0 5px 0 #1E3D26;
+    min-height: 84px;
+  }
+  #submitBtn:active { transform: scale(0.96); }
+  #submitBtn:disabled { opacity: 0.55; }
+  .back { margin-top: 26px; text-align: right; }
+  .back a {
+    display: inline-block;
+    background: #FFFDF8;
+    color: #2F5D3A;
+    border: 3px solid #2F5D3A;
+    font-size: 20px;
+    font-weight: bold;
+    text-decoration: none;
+    padding: 12px 26px;
+    border-radius: 999px;
+  }
+  .done {
+    background: #FFFDF8;
+    border: 4px solid #2F5D3A;
+    border-radius: 24px;
+    padding: 36px 24px;
+    text-align: center;
+    box-shadow: 0 5px 0 #2F5D3A;
+  }
+  .done .big { font-size: clamp(34px, 7vw, 52px); font-weight: bold; color: #2F5D3A; margin-bottom: 12px; }
+  .done .detail { font-size: clamp(20px, 4.4vw, 26px); line-height: 1.7; margin-bottom: 22px; }
+  #redoBtn {
+    font-size: 22px;
+    font-weight: bold;
+    background: #FFFDF8;
+    color: #2F5D3A;
+    border: 3px solid #2F5D3A;
+    border-radius: 999px;
+    padding: 14px 34px;
+    min-height: 60px;
+  }
+  #redoBtn:active { transform: scale(0.96); }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>☀️ あさの チェック</h1>
+  <p class="today" id="todayLabel"></p>
+
+  <div id="doneView" class="done hidden">
+    <div class="big">🎉 できた！</div>
+    <div class="detail" id="doneDetail"></div>
+    <button id="redoBtn" type="button">なおす</button>
+  </div>
+
+  <form id="checkForm" novalidate>
+    <h2>① ばんごう</h2>
+    <div class="numgrid" id="numGrid"></div>
+
+    <h2>② チェック（できた もの）</h2>
+    <div id="checkList"></div>
+
+    <h2>③ こころの てんき</h2>
+    <div class="weather" id="weatherList"></div>
+
+    <div class="submitarea">
+      <span class="msg" id="msg"></span>
+      <button id="submitBtn" type="submit">できた！</button>
+    </div>
+  </form>
+
+  <div class="back"><a href="../">🔗 リンク集へ もどる</a></div>
+</div>
+
+<script>
+// ===== Googleフォーム送信先の設定（差し替え可能） =====
+// フォーム「あさのチェック」（回答は先生がフォームの回答画面で確認します）
+const FORM_RESPONSE_URL = "https://docs.google.com/forms/d/e/1FAIpQLSe-eVCbuyTA3DU0gtaPvOoMQqVSF2bI4IpAYWa0x_DtRhurdQ/formResponse";
+const ENTRY_NUMBER  = "entry.1906882114"; // 番号
+const ENTRY_CHECKS  = "entry.597019436";  // チェック（複数）
+const ENTRY_WEATHER = "entry.1604339924"; // 心の天気
+// =====================================================
+
+const CHECK_ITEMS = [
+  { label: "おんどくカード",       emo: "📖" },
+  { label: "こくごの しゅくだい",   emo: "📝" },
+  { label: "さんすうの しゅくだい", emo: "🔢" },
+  { label: "れんらくちょう",       emo: "📋" }
+];
+const WEATHERS = [
+  { label: "はれ",   emo: "☀️" },
+  { label: "くもり", emo: "☁️" },
+  { label: "あめ",   emo: "🌧️" },
+  { label: "にじ",   emo: "🌈" },
+  { label: "ゆき",   emo: "❄️" }
+];
+const LS_NUMBER = "asaCheckNumber";
+const LS_RECORD = "asaCheckRecordV1";
+
+const state = { number: null, checks: new Set(), weather: null };
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function todayLabel() {
+  const d = new Date();
+  const w = ["にち", "げつ", "か", "すい", "もく", "きん", "ど"][d.getDay()];
+  return (d.getMonth() + 1) + "がつ " + d.getDate() + "にち（" + w + "ようび）";
+}
+document.getElementById("todayLabel").textContent = todayLabel();
+
+// 番号ボタン
+const numGrid = document.getElementById("numGrid");
+for (let i = 1; i <= 27; i++) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "numbtn";
+  b.textContent = i;
+  b.dataset.num = i;
+  b.addEventListener("click", () => {
+    state.number = i;
+    try { localStorage.setItem(LS_NUMBER, String(i)); } catch (e) {}
+    renderNumbers();
+  });
+  numGrid.appendChild(b);
+}
+function renderNumbers() {
+  numGrid.querySelectorAll(".numbtn").forEach(b => {
+    b.classList.toggle("sel", Number(b.dataset.num) === state.number);
+  });
+}
+
+// チェック項目
+const checkList = document.getElementById("checkList");
+CHECK_ITEMS.forEach(item => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "checkrow";
+  b.innerHTML = '<span class="box"></span><span>' + item.emo + " " + item.label + "</span>";
+  b.addEventListener("click", () => {
+    if (state.checks.has(item.label)) state.checks.delete(item.label);
+    else state.checks.add(item.label);
+    renderChecks();
+  });
+  b.dataset.label = item.label;
+  checkList.appendChild(b);
+});
+function renderChecks() {
+  checkList.querySelectorAll(".checkrow").forEach(b => {
+    const on = state.checks.has(b.dataset.label);
+    b.classList.toggle("sel", on);
+    b.querySelector(".box").textContent = on ? "✓" : "";
+  });
+}
+
+// 心の天気
+const weatherList = document.getElementById("weatherList");
+WEATHERS.forEach(w => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "wbtn";
+  b.innerHTML = '<span class="emo">' + w.emo + "</span>" + w.label;
+  b.dataset.label = w.label;
+  b.addEventListener("click", () => { state.weather = w.label; renderWeather(); });
+  weatherList.appendChild(b);
+});
+function renderWeather() {
+  weatherList.querySelectorAll(".wbtn").forEach(b => {
+    b.classList.toggle("sel", b.dataset.label === state.weather);
+  });
+}
+
+// 前回の番号を復元（端末ごとの自動保存）
+try {
+  const savedNum = localStorage.getItem(LS_NUMBER);
+  if (savedNum) state.number = Number(savedNum);
+} catch (e) {}
+renderNumbers(); renderChecks(); renderWeather();
+
+// きょう すでに 送っていたら 完了画面を出す（端末ごとの記録）
+function showDone(rec) {
+  document.getElementById("checkForm").classList.add("hidden");
+  const dv = document.getElementById("doneView");
+  dv.classList.remove("hidden");
+  const checksText = rec.checks.length ? rec.checks.join("、") : "なし";
+  document.getElementById("doneDetail").innerHTML =
+    rec.number + "ばん<br>チェック：" + checksText + "<br>こころの てんき：" + rec.weather;
+}
+function loadTodayRecord() {
+  try {
+    const raw = localStorage.getItem(LS_RECORD);
+    if (!raw) return null;
+    const rec = JSON.parse(raw);
+    return rec.date === todayStr() ? rec : null;
+  } catch (e) { return null; }
+}
+const todayRec = loadTodayRecord();
+if (todayRec) {
+  state.number = todayRec.number;
+  state.checks = new Set(todayRec.checks);
+  state.weather = todayRec.weather;
+  renderNumbers(); renderChecks(); renderWeather();
+  showDone(todayRec);
+}
+document.getElementById("redoBtn").addEventListener("click", () => {
+  document.getElementById("doneView").classList.add("hidden");
+  document.getElementById("checkForm").classList.remove("hidden");
+});
+
+// 送信
+document.getElementById("checkForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const msg = document.getElementById("msg");
+  if (!state.number) { msg.textContent = "ばんごうを えらんでね"; return; }
+  if (!state.weather) { msg.textContent = "こころの てんきを えらんでね"; return; }
+  msg.textContent = "";
+  const btn = document.getElementById("submitBtn");
+  btn.disabled = true;
+  btn.textContent = "おくって います…";
+  const params = new URLSearchParams();
+  params.append(ENTRY_NUMBER, String(state.number));
+  state.checks.forEach(c => params.append(ENTRY_CHECKS, c));
+  params.append(ENTRY_WEATHER, state.weather);
+  try {
+    await fetch(FORM_RESPONSE_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: params.toString()
+    });
+  } catch (e) { /* no-cors のため応答は読めない。送信自体は行われる */ }
+  const rec = { date: todayStr(), number: state.number, checks: Array.from(state.checks), weather: state.weather };
+  try { localStorage.setItem(LS_RECORD, JSON.stringify(rec)); } catch (e) {}
+  btn.disabled = false;
+  btn.textContent = "できた！";
+  showDone(rec);
+});
+</script>
+</body>
+</html>
