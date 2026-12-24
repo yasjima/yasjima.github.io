@@ -113,6 +113,23 @@
         .mode-btn.solo { background: #166534; border-color: var(--green-mid); }
         .mode-btn.duo { background: #c2410c; border-color: var(--orange-mid); }
       }
+      .records {
+        margin-top: 26px;
+        width: min(560px, 100%);
+        background: var(--panel);
+        border: 2px solid var(--line);
+        border-radius: 18px;
+        box-shadow: var(--shadow);
+        padding: 14px 18px 16px;
+        text-align: left;
+      }
+      .records-title { font-size: 1.05rem; font-weight: 900; margin: 0 0 8px; color: var(--ink); }
+      .records-line { font-size: clamp(1rem, 3.8vw, 1.15rem); font-weight: 700; line-height: 1.55; margin: 0; color: var(--ink); }
+      .records-line + .records-line { margin-top: 6px; }
+      .records-line .rec-label { font-weight: 900; }
+      .records-line.solo .rec-label { color: var(--green-mid); }
+      .records-line.duo .rec-label { color: var(--orange-mid); }
+      .records-empty { color: var(--ink-soft); }
 
       /* ---------- 対戦画面 ---------- */
       #screen-game { padding: 10px 10px 14px; gap: 10px; }
@@ -324,6 +341,11 @@
           <span class="mode-sub">タブレットを まんなかに おいて たいせん</span>
         </button>
       </div>
+      <section class="records" aria-label="これまでの せんせき">
+        <p class="records-title">これまでの せんせき</p>
+        <p class="records-line solo" id="record-solo"><span class="rec-label">1人モード：</span><span class="records-empty">まだ あそんでいない</span></p>
+        <p class="records-line duo" id="record-duo"><span class="rec-label">2人モード：</span><span class="records-empty">まだ あそんでいない</span></p>
+      </section>
     </main>
 
     <!-- 対戦画面 -->
@@ -408,7 +430,9 @@
           winnerText: document.getElementById("winner-text"),
           finalP1: document.getElementById("final-p1"),
           finalP2: document.getElementById("final-p2"),
-          finalWhoP2: document.getElementById("final-who-p2")
+          finalWhoP2: document.getElementById("final-who-p2"),
+          recordSolo: document.getElementById("record-solo"),
+          recordDuo: document.getElementById("record-duo")
         };
 
         var mode = "solo"; // "solo" | "duo"
@@ -423,6 +447,103 @@
         var cpuTimer = null;
         var advanceTimer = null;
         var countdownTimers = [];
+
+        /* ---------- せんせきの ほぞん (localStorage) ---------- */
+        var SAVE_KEY = "kuku_battle_save_v1";
+        function defaultSave() {
+          return {
+            solo: { plays: 0, wins: 0, best: 0 },
+            duo: { plays: 0, p1Wins: 0, p2Wins: 0, p1Best: 0, p2Best: 0 }
+          };
+        }
+        function toCount(v) {
+          var n = Number(v);
+          if (!isFinite(n) || n < 0) { return 0; }
+          return Math.floor(n);
+        }
+        function sanitizeSave(raw) {
+          var d = defaultSave();
+          try {
+            if (!raw || typeof raw !== "object") { return d; }
+            if (raw.solo && typeof raw.solo === "object") {
+              d.solo.plays = toCount(raw.solo.plays);
+              d.solo.wins = toCount(raw.solo.wins);
+              d.solo.best = toCount(raw.solo.best);
+            }
+            if (raw.duo && typeof raw.duo === "object") {
+              d.duo.plays = toCount(raw.duo.plays);
+              d.duo.p1Wins = toCount(raw.duo.p1Wins);
+              d.duo.p2Wins = toCount(raw.duo.p2Wins);
+              d.duo.p1Best = toCount(raw.duo.p1Best);
+              d.duo.p2Best = toCount(raw.duo.p2Best);
+            }
+          } catch (e) { return defaultSave(); }
+          return d;
+        }
+        function loadSave() {
+          try {
+            var text = null;
+            try { text = window.localStorage.getItem(SAVE_KEY); } catch (e2) { return defaultSave(); }
+            if (!text) { return defaultSave(); }
+            return sanitizeSave(JSON.parse(text));
+          } catch (e) { return defaultSave(); }
+        }
+        function saveSave(data) {
+          try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { /* 保存できなくても ゲームは つづける */ }
+        }
+        var saveData = loadSave();
+        var resultRecorded = false;
+        function renderRecords() {
+          try {
+            if (el.recordSolo) {
+              if (saveData.solo.plays > 0) {
+                el.recordSolo.innerHTML = "";
+                var sLabel = document.createElement("span"); sLabel.className = "rec-label"; sLabel.textContent = "1人モード：";
+                var sText = document.createElement("span");
+                sText.textContent = saveData.solo.plays + "かい あそんで " + saveData.solo.wins + "かい かち！ さいこう " + saveData.solo.best + "ポイント";
+                el.recordSolo.appendChild(sLabel); el.recordSolo.appendChild(sText);
+              } else {
+                el.recordSolo.innerHTML = "";
+                var sLabel2 = document.createElement("span"); sLabel2.className = "rec-label"; sLabel2.textContent = "1人モード：";
+                var sEmpty = document.createElement("span"); sEmpty.className = "records-empty"; sEmpty.textContent = "まだ あそんでいない";
+                el.recordSolo.appendChild(sLabel2); el.recordSolo.appendChild(sEmpty);
+              }
+            }
+            if (el.recordDuo) {
+              if (saveData.duo.plays > 0) {
+                el.recordDuo.innerHTML = "";
+                var dLabel = document.createElement("span"); dLabel.className = "rec-label"; dLabel.textContent = "2人モード：";
+                var dText = document.createElement("span");
+                dText.textContent = saveData.duo.plays + "かい あそんで 1P " + saveData.duo.p1Wins + "かい・2P " + saveData.duo.p2Wins + "かい かち！ さいこう 1P " + saveData.duo.p1Best + "・2P " + saveData.duo.p2Best + "ポイント";
+                el.recordDuo.appendChild(dLabel); el.recordDuo.appendChild(dText);
+              } else {
+                el.recordDuo.innerHTML = "";
+                var dLabel2 = document.createElement("span"); dLabel2.className = "rec-label"; dLabel2.textContent = "2人モード：";
+                var dEmpty = document.createElement("span"); dEmpty.className = "records-empty"; dEmpty.textContent = "まだ あそんでいない";
+                el.recordDuo.appendChild(dLabel2); el.recordDuo.appendChild(dEmpty);
+              }
+            }
+          } catch (e) { /* 表示できなくても ゲームは つづける */ }
+        }
+        function recordResult() {
+          if (resultRecorded) { return; }
+          resultRecorded = true;
+          try {
+            if (mode === "solo") {
+              saveData.solo.plays += 1;
+              if (scores.p1 > scores.p2) { saveData.solo.wins += 1; }
+              if (scores.p1 > saveData.solo.best) { saveData.solo.best = scores.p1; }
+            } else {
+              saveData.duo.plays += 1;
+              if (scores.p1 > scores.p2) { saveData.duo.p1Wins += 1; }
+              else if (scores.p2 > scores.p1) { saveData.duo.p2Wins += 1; }
+              if (scores.p1 > saveData.duo.p1Best) { saveData.duo.p1Best = scores.p1; }
+              if (scores.p2 > saveData.duo.p2Best) { saveData.duo.p2Best = scores.p2; }
+            }
+            saveSave(saveData);
+            renderRecords();
+          } catch (e) { /* 保存できなくても ゲームは つづける */ }
+        }
 
         /* ---------- おと (WebAudio) ---------- */
         var audioCtx = null;
@@ -510,6 +631,7 @@
         /* ---------- ゲーム進行 ---------- */
         function startGame(m) {
           mode = m;
+          resultRecorded = false;
           scores = { p1: 0, p2: 0 };
           questions = makeQuestions();
           qIndex = 0;
@@ -753,6 +875,7 @@
         /* ---------- 結果 ---------- */
         function showResult() {
           clearTimers();
+          recordResult();
           el.finalP1.textContent = scores.p1;
           el.finalP2.textContent = scores.p2;
           el.finalWhoP2.textContent = p2Name();
@@ -787,8 +910,10 @@
         });
         document.getElementById("btn-tomode").addEventListener("click", function () {
           clearTimers();
+          renderRecords();
           show("start");
         });
+        renderRecords();
       })();
     </script>
   </body>
