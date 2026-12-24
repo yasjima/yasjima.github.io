@@ -123,6 +123,10 @@
       .timer-fill.low { background: var(--danger); }
 
       .battle { flex: 1; display: flex; align-items: stretch; gap: 10px; min-height: 0; }
+      /* プレイヤーのパネルは右側、相手のパネルは左側 */
+      .battle .panel.p2 { order: 1; }
+      .battle .center-col { order: 2; }
+      .battle .panel.p1 { order: 3; }
       .panel {
         flex: 1 1 0;
         background: var(--panel);
@@ -229,6 +233,38 @@
         .topbar { padding-right: 136px; }
       }
 
+      /* ---------- カウントダウン ---------- */
+      .countdown {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        text-align: center;
+        padding: 16px;
+      }
+      .countdown-num {
+        font-size: clamp(7rem, 32vw, 15rem);
+        font-weight: 900;
+        line-height: 1;
+        color: var(--green-mid);
+        text-shadow: 0 6px 0 var(--green-soft), 0 10px 28px rgba(0, 0, 0, 0.25);
+        animation: countpop 650ms ease;
+      }
+      .countdown-num.go {
+        font-size: clamp(3.2rem, 15vw, 7.5rem);
+        letter-spacing: 0.03em;
+        color: var(--orange-mid);
+        text-shadow: 0 5px 0 var(--orange-soft), 0 10px 28px rgba(0, 0, 0, 0.25);
+      }
+      @keyframes countpop {
+        0% { transform: scale(1.6); opacity: 0; }
+        35% { transform: scale(1); opacity: 1; }
+        100% { transform: scale(0.94); opacity: 1; }
+      }
+
       /* ---------- 結果画面 ---------- */
       #screen-result { align-items: center; justify-content: center; padding: 24px 18px 40px; text-align: center; }
       .result-title { font-size: clamp(2rem, 9vw, 3.4rem); font-weight: 900; margin: 0 0 8px; }
@@ -266,6 +302,7 @@
 
       @media (prefers-reduced-motion: reduce) {
         .choice-btn.flash { animation: none; }
+        .countdown-num { animation: none; }
         button:active { transform: none; }
       }
     </style>
@@ -317,6 +354,7 @@
           <div class="choices" id="choices-p2"></div>
         </section>
       </div>
+      <div class="countdown hidden" id="countdown" aria-live="polite"><span class="countdown-num" id="countdown-num">3</span></div>
     </main>
 
     <!-- 結果画面 -->
@@ -365,6 +403,8 @@
           centerMsg: document.getElementById("center-msg"),
           choicesP1: document.getElementById("choices-p1"),
           choicesP2: document.getElementById("choices-p2"),
+          countdown: document.getElementById("countdown"),
+          countdownNum: document.getElementById("countdown-num"),
           winnerText: document.getElementById("winner-text"),
           finalP1: document.getElementById("final-p1"),
           finalP2: document.getElementById("final-p2"),
@@ -382,6 +422,7 @@
         var timerStart = 0;
         var cpuTimer = null;
         var advanceTimer = null;
+        var countdownTimers = [];
 
         /* ---------- おと (WebAudio) ---------- */
         var audioCtx = null;
@@ -476,7 +517,50 @@
           el.battle.classList.toggle("duo", mode === "duo");
           updateScores();
           show("game");
-          nextQuestion();
+          runCountdown();
+        }
+
+        /* ---------- カウントダウン（3・2・1・スタート！） ---------- */
+        function clearCountdown() {
+          for (var i = 0; i < countdownTimers.length; i++) { clearTimeout(countdownTimers[i]); }
+          countdownTimers = [];
+          el.countdown.classList.add("hidden");
+        }
+
+        function runCountdown() {
+          clearTimers();
+          resolved = true; // カウント中は回答を受け付けない
+          // 問題が出る前の仮表示（選択肢はまだ作らない＝押せない）
+          el.qP1.textContent = "？ × ？";
+          el.qP2.textContent = "？ × ？";
+          el.qCenter.textContent = "？ × ？";
+          el.choicesP1.innerHTML = "";
+          el.choicesP2.innerHTML = "";
+          el.centerMsg.textContent = "";
+          el.centerMsg.className = "center-msg";
+          el.roundLabel.textContent = "じゅんび…";
+          el.timerFill.style.width = "100%";
+          el.timerFill.classList.remove("low");
+
+          var steps = ["3", "2", "1", "スタート！"];
+          el.countdown.classList.remove("hidden");
+          steps.forEach(function (label, i) {
+            countdownTimers.push(setTimeout(function () {
+              el.countdownNum.textContent = label;
+              el.countdownNum.className = "countdown-num" + (label === "スタート！" ? " go" : "");
+              // アニメーションを毎回はじめから再生する
+              el.countdownNum.style.animation = "none";
+              void el.countdownNum.offsetWidth;
+              el.countdownNum.style.animation = "";
+              if (label === "スタート！") { beep(1047, 0, 0.25, "triangle", 0.25); }
+              else { beep(660, 0, 0.12, "sine", 0.2); }
+            }, i * 700));
+          });
+          countdownTimers.push(setTimeout(function () {
+            el.countdown.classList.add("hidden");
+            countdownTimers = [];
+            nextQuestion();
+          }, steps.length * 700));
         }
 
         function updateScores() {
@@ -488,6 +572,7 @@
           if (timerId) { clearInterval(timerId); timerId = null; }
           if (cpuTimer) { clearTimeout(cpuTimer); cpuTimer = null; }
           if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; }
+          clearCountdown();
         }
 
         function nextQuestion() {
