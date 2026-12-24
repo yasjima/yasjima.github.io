@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>九九バトル</title>
+    <style>
+      :root {
+        --bg: #eef3ee;
+        --panel: #ffffff;
+        --ink: #1c2b21;
+        --ink-soft: #44564a;
+        --line: #c9d6cb;
+        --green: #14532d;
+        --green-mid: #1e7a3c;
+        --green-soft: #dcf0e0;
+        --orange: #9a3412;
+        --orange-mid: #ea580c;
+        --orange-soft: #fdeadb;
+        --gold: #b45309;
+        --danger: #b91c1c;
+        --track: #d7e2d8;
+        --shadow: 0 4px 14px rgba(20, 60, 35, 0.14);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101a13;
+          --panel: #1b2a20;
+          --ink: #eef5ef;
+          --ink-soft: #b7c9bc;
+          --line: #38503f;
+          --green: #4ade80;
+          --green-mid: #22c55e;
+          --green-soft: #173d24;
+          --orange: #fdba74;
+          --orange-mid: #fb923c;
+          --orange-soft: #40260f;
+          --gold: #fbbf24;
+          --danger: #f87171;
+          --track: #2c4232;
+          --shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: manipulation;
+      }
+      button {
+        font-family: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      button:active { transform: scale(0.96); }
+
+      .screen { min-height: 100dvh; display: flex; flex-direction: column; }
+      .hidden { display: none !important; }
+
+      /* ---------- おと ボタン ---------- */
+      .sound-btn {
+        position: fixed;
+        top: max(10px, env(safe-area-inset-top, 0px));
+        right: 10px;
+        z-index: 50;
+        min-height: 48px;
+        padding: 8px 16px;
+        border-radius: 999px;
+        border: 2px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        font-size: 1rem;
+        font-weight: 700;
+        box-shadow: var(--shadow);
+        transition: transform 150ms ease;
+      }
+
+      /* ---------- スタート画面 ---------- */
+      #screen-start { align-items: center; justify-content: center; padding: 24px 18px 40px; text-align: center; }
+      .game-title {
+        font-size: clamp(3rem, 13vw, 5.5rem);
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        margin: 0 0 6px;
+        color: var(--green);
+      }
+      .game-sub { font-size: clamp(1.05rem, 4vw, 1.35rem); color: var(--ink-soft); margin: 0 0 34px; font-weight: 700; }
+      .mode-btns { display: flex; flex-direction: column; gap: 18px; width: min(560px, 100%); }
+      .mode-btn {
+        min-height: 96px;
+        border-radius: 22px;
+        border: 3px solid transparent;
+        padding: 16px 20px;
+        text-align: left;
+        box-shadow: var(--shadow);
+        transition: transform 150ms ease;
+        color: #fff;
+      }
+      .mode-btn .mode-main { display: block; font-size: clamp(1.5rem, 6vw, 2rem); font-weight: 900; line-height: 1.25; }
+      .mode-btn .mode-sub { display: block; font-size: clamp(0.95rem, 3.6vw, 1.1rem); font-weight: 700; opacity: 0.92; margin-top: 4px; }
+      .mode-btn.solo { background: var(--green-mid); border-color: var(--green); }
+      .mode-btn.duo { background: var(--orange-mid); border-color: var(--orange); }
+      @media (prefers-color-scheme: dark) {
+        .mode-btn.solo { background: #166534; border-color: var(--green-mid); }
+        .mode-btn.duo { background: #c2410c; border-color: var(--orange-mid); }
+      }
+
+      /* ---------- 対戦画面 ---------- */
+      #screen-game { padding: 10px 10px 14px; gap: 10px; }
+      .topbar { display: flex; align-items: center; gap: 12px; padding-right: 136px; }
+      .round-label { font-size: clamp(1.1rem, 4vw, 1.5rem); font-weight: 900; white-space: nowrap; }
+      .timer-track { flex: 1; height: 20px; border-radius: 999px; background: var(--track); overflow: hidden; border: 2px solid var(--line); }
+      .timer-fill { height: 100%; width: 100%; background: var(--green-mid); border-radius: 999px; }
+      .timer-fill.low { background: var(--danger); }
+
+      .battle { flex: 1; display: flex; align-items: stretch; gap: 10px; min-height: 0; }
+      .panel {
+        flex: 1 1 0;
+        background: var(--panel);
+        border-radius: 20px;
+        border: 3px solid var(--line);
+        box-shadow: var(--shadow);
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+      }
+      .panel.p1 { border-color: var(--green-mid); }
+      .panel.p2 { border-color: var(--orange-mid); }
+      .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+      .p-label {
+        font-size: clamp(1.05rem, 3.6vw, 1.4rem);
+        font-weight: 900;
+        padding: 4px 14px;
+        border-radius: 999px;
+        color: #fff;
+      }
+      .p1 .p-label { background: var(--green-mid); }
+      .p2 .p-label { background: var(--orange-mid); }
+      @media (prefers-color-scheme: dark) {
+        .p1 .p-label { background: #166534; }
+        .p2 .p-label { background: #c2410c; }
+      }
+      .p-score { font-size: clamp(1rem, 3.4vw, 1.3rem); font-weight: 800; color: var(--ink-soft); }
+      .p-score b { font-size: 1.5em; color: var(--ink); padding: 0 2px; }
+      .panel-q {
+        text-align: center;
+        font-size: clamp(2.2rem, 8vw, 3.6rem);
+        font-weight: 900;
+        letter-spacing: 0.05em;
+        line-height: 1.15;
+        padding: 2px 0;
+      }
+      .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; align-content: stretch; }
+      .choice-btn {
+        min-height: 64px;
+        height: 100%;
+        border-radius: 16px;
+        border: 3px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+        font-size: clamp(1.7rem, 6.5vw, 2.6rem);
+        font-weight: 900;
+        position: relative;
+        transition: transform 150ms ease, background 150ms ease, border-color 150ms ease;
+        padding: 6px;
+      }
+      .p1 .choice-btn { border-color: var(--green-mid); }
+      .p2 .choice-btn { border-color: var(--orange-mid); }
+      .choice-btn .mark {
+        position: absolute;
+        top: 4px;
+        right: 10px;
+        font-size: 0.62em;
+        font-weight: 900;
+        line-height: 1;
+      }
+      .choice-btn.wrong { background: var(--panel); color: var(--ink-soft); border-color: var(--line); opacity: 0.55; }
+      .choice-btn.wrong .mark { color: var(--danger); opacity: 1; }
+      .choice-btn.correct { background: var(--green-soft); border-color: var(--green-mid); color: var(--ink); }
+      .choice-btn.correct .mark { color: var(--green-mid); }
+      .choice-btn.cpu-press { outline: 5px solid var(--gold); outline-offset: -5px; }
+      .choice-btn:disabled { cursor: default; }
+      .choice-btn.flash { animation: flashok 300ms ease 2; }
+      @keyframes flashok {
+        0%, 100% { filter: brightness(1); }
+        50% { filter: brightness(1.45); }
+      }
+
+      .center-col {
+        flex: 0 0 auto;
+        width: clamp(120px, 22vw, 230px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        text-align: center;
+        padding: 6px 2px;
+      }
+      .center-q { font-size: clamp(2.4rem, 7.5vw, 4.4rem); font-weight: 900; letter-spacing: 0.04em; line-height: 1.1; white-space: nowrap; }
+      .center-msg { font-size: clamp(1.05rem, 3.8vw, 1.45rem); font-weight: 900; min-height: 2.6em; display: flex; align-items: center; justify-content: center; }
+      .center-msg.win-p1 { color: var(--green-mid); }
+      .center-msg.win-p2 { color: var(--orange-mid); }
+      .center-msg.reveal { color: var(--ink); }
+
+      /* 2人モード：相手パネルを 180ど 回転 */
+      .battle.duo .panel.p2 { transform: rotate(180deg); }
+
+      /* スマホ（縦・狭い）：上下に分ける */
+      @media (max-width: 680px) {
+        .battle { flex-direction: column; }
+        .battle .panel.p2 { order: 1; }
+        .battle .center-col { order: 2; width: 100%; flex-direction: row; gap: 16px; padding: 0 4px; }
+        .battle .center-msg { min-height: 0; }
+        .battle .panel.p1 { order: 3; }
+        .battle.duo .panel.p2 { transform: rotate(180deg); }
+        .choice-btn { min-height: 58px; }
+        .topbar { padding-right: 136px; }
+      }
+
+      /* ---------- 結果画面 ---------- */
+      #screen-result { align-items: center; justify-content: center; padding: 24px 18px 40px; text-align: center; }
+      .result-title { font-size: clamp(2rem, 9vw, 3.4rem); font-weight: 900; margin: 0 0 8px; }
+      .winner-text { font-size: clamp(2.2rem, 10vw, 4rem); font-weight: 900; margin: 0 0 26px; line-height: 1.2; }
+      .winner-text.win-p1 { color: var(--green-mid); }
+      .winner-text.win-p2 { color: var(--orange-mid); }
+      .score-row { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-bottom: 34px; width: min(560px, 100%); }
+      .score-card {
+        flex: 1 1 200px;
+        background: var(--panel);
+        border-radius: 20px;
+        border: 3px solid var(--line);
+        box-shadow: var(--shadow);
+        padding: 16px 10px 20px;
+      }
+      .score-card.p1 { border-color: var(--green-mid); }
+      .score-card.p2 { border-color: var(--orange-mid); }
+      .score-card .who { font-size: 1.25rem; font-weight: 900; margin-bottom: 2px; }
+      .score-card .num { font-size: clamp(3.4rem, 14vw, 5rem); font-weight: 900; line-height: 1.1; }
+      .score-card .unit { font-size: 1.1rem; font-weight: 800; color: var(--ink-soft); }
+      .result-btns { display: flex; flex-direction: column; gap: 14px; width: min(480px, 100%); }
+      .result-btns button {
+        min-height: 76px;
+        border-radius: 18px;
+        font-size: clamp(1.3rem, 5.4vw, 1.7rem);
+        font-weight: 900;
+        box-shadow: var(--shadow);
+        transition: transform 150ms ease;
+      }
+      #btn-again { background: var(--green-mid); border: 3px solid var(--green); color: #fff; }
+      #btn-tomode { background: var(--panel); border: 3px solid var(--line); color: var(--ink); }
+      @media (prefers-color-scheme: dark) {
+        #btn-again { background: #166534; border-color: var(--green-mid); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .choice-btn.flash { animation: none; }
+        button:active { transform: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <button id="sound-btn" class="sound-btn" type="button" aria-label="おとの オン・オフ">おと：オン</button>
+
+    <!-- スタート画面 -->
+    <main id="screen-start" class="screen">
+      <h1 class="game-title">九九バトル</h1>
+      <p class="game-sub">はやく こたえた ほうが ポイント！ ぜんぶで 10もん。</p>
+      <div class="mode-btns">
+        <button id="btn-solo" class="mode-btn solo" type="button">
+          <span class="mode-main">1人で あそぶ</span>
+          <span class="mode-sub">コンピュータと たいせん</span>
+        </button>
+        <button id="btn-duo" class="mode-btn duo" type="button">
+          <span class="mode-main">2人で あそぶ</span>
+          <span class="mode-sub">タブレットを まんなかに おいて たいせん</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- 対戦画面 -->
+    <main id="screen-game" class="screen hidden">
+      <div class="topbar">
+        <div class="round-label" id="round-label">1もんめ ／ 10</div>
+        <div class="timer-track" aria-hidden="true"><div class="timer-fill" id="timer-fill"></div></div>
+      </div>
+      <div class="battle" id="battle">
+        <section class="panel p1" aria-label="1P">
+          <div class="panel-head">
+            <span class="p-label">1P</span>
+            <span class="p-score">ポイント <b id="score-p1">0</b></span>
+          </div>
+          <div class="panel-q" id="q-p1">？ × ？</div>
+          <div class="choices" id="choices-p1"></div>
+        </section>
+        <div class="center-col">
+          <div class="center-q" id="q-center">？ × ？</div>
+          <div class="center-msg" id="center-msg" aria-live="polite"></div>
+        </div>
+        <section class="panel p2" aria-label="2P">
+          <div class="panel-head">
+            <span class="p-label" id="label-p2">コンピュータ</span>
+            <span class="p-score">ポイント <b id="score-p2">0</b></span>
+          </div>
+          <div class="panel-q" id="q-p2">？ × ？</div>
+          <div class="choices" id="choices-p2"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- 結果画面 -->
+    <main id="screen-result" class="screen hidden">
+      <h2 class="result-title">けっか</h2>
+      <p class="winner-text" id="winner-text">ひきわけ</p>
+      <div class="score-row">
+        <div class="score-card p1">
+          <div class="who">1P</div>
+          <div class="num" id="final-p1">0</div>
+          <div class="unit">ポイント</div>
+        </div>
+        <div class="score-card p2">
+          <div class="who" id="final-who-p2">コンピュータ</div>
+          <div class="num" id="final-p2">0</div>
+          <div class="unit">ポイント</div>
+        </div>
+      </div>
+      <div class="result-btns">
+        <button id="btn-again" type="button">もういっかい</button>
+        <button id="btn-tomode" type="button">モードを えらぶ</button>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var TOTAL = 10;
+        var TIME_LIMIT = 10000; // 10びょう
+
+        var el = {
+          start: document.getElementById("screen-start"),
+          game: document.getElementById("screen-game"),
+          result: document.getElementById("screen-result"),
+          soundBtn: document.getElementById("sound-btn"),
+          roundLabel: document.getElementById("round-label"),
+          timerFill: document.getElementById("timer-fill"),
+          battle: document.getElementById("battle"),
+          labelP2: document.getElementById("label-p2"),
+          scoreP1: document.getElementById("score-p1"),
+          scoreP2: document.getElementById("score-p2"),
+          qP1: document.getElementById("q-p1"),
+          qP2: document.getElementById("q-p2"),
+          qCenter: document.getElementById("q-center"),
+          centerMsg: document.getElementById("center-msg"),
+          choicesP1: document.getElementById("choices-p1"),
+          choicesP2: document.getElementById("choices-p2"),
+          winnerText: document.getElementById("winner-text"),
+          finalP1: document.getElementById("final-p1"),
+          finalP2: document.getElementById("final-p2"),
+          finalWhoP2: document.getElementById("final-who-p2")
+        };
+
+        var mode = "solo"; // "solo" | "duo"
+        var scores = { p1: 0, p2: 0 };
+        var questions = [];
+        var qIndex = 0;
+        var current = null; // {a, b, ans, choices:[...]}
+        var resolved = false;
+        var wrongUsed = { p1: {}, p2: {} }; // player -> {value:true}
+        var timerId = null;
+        var timerStart = 0;
+        var cpuTimer = null;
+        var advanceTimer = null;
+
+        /* ---------- おと (WebAudio) ---------- */
+        var audioCtx = null;
+        var muted = false;
+
+        function ensureAudio() {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) { audioCtx = new AC(); }
+          }
+          if (audioCtx && audioCtx.state === "suspended") { audioCtx.resume(); }
+        }
+        function beep(freq, startIn, dur, type, vol) {
+          if (muted || !audioCtx) { return; }
+          var t0 = audioCtx.currentTime + startIn;
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = type || "sine";
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.exponentialRampToValueAtTime(vol || 0.22, t0 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.05);
+        }
+        function sndCorrect() { beep(880, 0, 0.14, "sine", 0.25); beep(1318, 0.13, 0.22, "sine", 0.25); }
+        function sndWrong() { beep(170, 0, 0.22, "square", 0.12); }
+        function sndFanfare() {
+          var notes = [523, 659, 784, 1047, 784, 1047];
+          for (var i = 0; i < notes.length; i++) { beep(notes[i], i * 0.14, 0.2, "triangle", 0.25); }
+        }
+
+        el.soundBtn.addEventListener("click", function () {
+          ensureAudio();
+          muted = !muted;
+          el.soundBtn.textContent = muted ? "おと：オフ" : "おと：オン";
+        });
+
+        /* ---------- もんだい づくり ---------- */
+        function shuffle(arr) {
+          var a = arr.slice();
+          for (var i = a.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = a[i]; a[i] = a[j]; a[j] = t;
+          }
+          return a;
+        }
+        function makeQuestions() {
+          var pairs = [];
+          for (var a = 1; a <= 9; a++) {
+            for (var b = 1; b <= 9; b++) { pairs.push({ a: a, b: b }); }
+          }
+          return shuffle(pairs).slice(0, TOTAL);
+        }
+        function makeChoices(a, b) {
+          var ans = a * b;
+          var cand = {};
+          function add(v) { if (v > 0 && v !== ans) { cand[v] = true; } }
+          add(ans + 1); add(ans - 1); add(ans + 2); add(ans - 2);
+          add(ans + 10); add(ans - 10);
+          add((a + 1) * b); add((a - 1) * b);
+          add(a * (b + 1)); add(a * (b - 1));
+          add(ans + 9); add(ans - 9); add(ans + 11); add(ans - 11);
+          add((a + 1) * (b + 1)); add((a - 1) * (b - 1));
+          var list = Object.keys(cand).map(Number);
+          var wrongs = shuffle(list).slice(0, 3);
+          while (wrongs.length < 3) { // 念のための保険（通常は起きない）
+            var v = ans + 3 + wrongs.length * 7;
+            if (wrongs.indexOf(v) === -1 && v !== ans) { wrongs.push(v); }
+          }
+          return shuffle([ans].concat(wrongs));
+        }
+
+        /* ---------- 画面切りかえ ---------- */
+        function show(screen) {
+          el.start.classList.toggle("hidden", screen !== "start");
+          el.game.classList.toggle("hidden", screen !== "game");
+          el.result.classList.toggle("hidden", screen !== "result");
+        }
+
+        function p2Name() { return mode === "solo" ? "コンピュータ" : "2P"; }
+
+        /* ---------- ゲーム進行 ---------- */
+        function startGame(m) {
+          mode = m;
+          scores = { p1: 0, p2: 0 };
+          questions = makeQuestions();
+          qIndex = 0;
+          el.labelP2.textContent = p2Name();
+          el.battle.classList.toggle("duo", mode === "duo");
+          updateScores();
+          show("game");
+          nextQuestion();
+        }
+
+        function updateScores() {
+          el.scoreP1.textContent = scores.p1;
+          el.scoreP2.textContent = scores.p2;
+        }
+
+        function clearTimers() {
+          if (timerId) { clearInterval(timerId); timerId = null; }
+          if (cpuTimer) { clearTimeout(cpuTimer); cpuTimer = null; }
+          if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; }
+        }
+
+        function nextQuestion() {
+          clearTimers();
+          if (qIndex >= TOTAL) { showResult(); return; }
+          var q = questions[qIndex];
+          current = { a: q.a, b: q.b, ans: q.a * q.b, choices: makeChoices(q.a, q.b) };
+          resolved = false;
+          wrongUsed = { p1: {}, p2: {} };
+
+          var text = q.a + " × " + q.b;
+          el.qP1.textContent = text;
+          el.qP2.textContent = text;
+          el.qCenter.textContent = text;
+          el.centerMsg.textContent = "";
+          el.centerMsg.className = "center-msg";
+          el.roundLabel.textContent = (qIndex + 1) + "もんめ ／ " + TOTAL;
+
+          buildChoices("p1", el.choicesP1, false);
+          buildChoices("p2", el.choicesP2, mode === "solo");
+
+          startTimer();
+          scheduleCpu(1500 + Math.random() * 4500);
+        }
+
+        function buildChoices(player, container, isCpu) {
+          container.innerHTML = "";
+          var order = shuffle(current.choices);
+          order.forEach(function (v) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "choice-btn";
+            btn.dataset.player = player;
+            btn.dataset.value = v;
+            var num = document.createElement("span");
+            num.textContent = v;
+            var mark = document.createElement("span");
+            mark.className = "mark";
+            mark.setAttribute("aria-hidden", "true");
+            btn.appendChild(num);
+            btn.appendChild(mark);
+            btn.setAttribute("aria-label", String(v));
+            if (isCpu) {
+              btn.tabIndex = -1;
+            } else {
+              btn.addEventListener("click", function () { answer(player, v, btn); });
+            }
+            container.appendChild(btn);
+          });
+        }
+
+        function startTimer() {
+          timerStart = Date.now();
+          el.timerFill.style.width = "100%";
+          el.timerFill.classList.remove("low");
+          timerId = setInterval(function () {
+            var left = TIME_LIMIT - (Date.now() - timerStart);
+            if (left <= 0) {
+              el.timerFill.style.width = "0%";
+              onTimeout();
+              return;
+            }
+            el.timerFill.style.width = (left / TIME_LIMIT * 100) + "%";
+            if (left < 3000) { el.timerFill.classList.add("low"); }
+          }, 50);
+        }
+
+        function stopTimer() {
+          if (timerId) { clearInterval(timerId); timerId = null; }
+        }
+
+        function findBtn(player, value) {
+          var container = player === "p1" ? el.choicesP1 : el.choicesP2;
+          var btns = container.querySelectorAll(".choice-btn");
+          for (var i = 0; i < btns.length; i++) {
+            if (Number(btns[i].dataset.value) === value) { return btns[i]; }
+          }
+          return null;
+        }
+
+        function markCorrect(player) {
+          var btn = findBtn(player, current.ans);
+          if (btn) {
+            btn.classList.add("correct", "flash");
+            btn.querySelector(".mark").textContent = "○";
+          }
+        }
+
+        function lockAllButtons() {
+          var all = document.querySelectorAll(".choice-btn");
+          for (var i = 0; i < all.length; i++) { all[i].disabled = true; }
+        }
+
+        function answer(player, value, btn) {
+          if (resolved) { return; }
+          ensureAudio();
+          if (value === current.ans) {
+            resolved = true;
+            stopTimer();
+            if (cpuTimer) { clearTimeout(cpuTimer); cpuTimer = null; }
+            scores[player]++;
+            updateScores();
+            markCorrect(player);
+            lockAllButtons();
+            sndCorrect();
+            el.centerMsg.textContent = (player === "p1" ? "1P" : p2Name()) + "が ポイント！";
+            el.centerMsg.className = "center-msg " + (player === "p1" ? "win-p1" : "win-p2");
+            advanceTimer = setTimeout(function () { qIndex++; nextQuestion(); }, 1600);
+          } else {
+            sndWrong();
+            wrongUsed[player][value] = true;
+            if (btn) {
+              btn.classList.add("wrong");
+              btn.querySelector(".mark").textContent = "×";
+              btn.disabled = true;
+            }
+            if (Object.keys(wrongUsed.p1).length >= 3 && Object.keys(wrongUsed.p2).length >= 3) {
+              revealAnswer();
+            }
+          }
+        }
+
+        function revealAnswer() {
+          if (resolved) { return; }
+          resolved = true;
+          stopTimer();
+          if (cpuTimer) { clearTimeout(cpuTimer); cpuTimer = null; }
+          markCorrect("p1");
+          markCorrect("p2");
+          lockAllButtons();
+          el.centerMsg.textContent = "こたえは " + current.ans;
+          el.centerMsg.className = "center-msg reveal";
+          advanceTimer = setTimeout(function () { qIndex++; nextQuestion(); }, 2000);
+        }
+
+        function onTimeout() {
+          stopTimer();
+          revealAnswer();
+        }
+
+        /* ---------- コンピュータ ---------- */
+        function scheduleCpu(delay) {
+          if (mode !== "solo") { return; }
+          if (cpuTimer) { clearTimeout(cpuTimer); }
+          cpuTimer = setTimeout(cpuAnswer, delay);
+        }
+        function cpuAnswer() {
+          cpuTimer = null;
+          if (resolved || mode !== "solo") { return; }
+          var remaining = [];
+          for (var i = 0; i < current.choices.length; i++) {
+            var v = current.choices[i];
+            if (!wrongUsed.p2[v]) { remaining.push(v); }
+          }
+          if (remaining.length === 0) { return; }
+          var pick;
+          var correctAvailable = remaining.indexOf(current.ans) !== -1;
+          if (correctAvailable && Math.random() < 0.7) {
+            pick = current.ans;
+          } else {
+            var wrongs = remaining.filter(function (v) { return v !== current.ans; });
+            pick = wrongs.length ? wrongs[Math.floor(Math.random() * wrongs.length)] : current.ans;
+          }
+          var btn = findBtn("p2", pick);
+          if (btn) {
+            btn.classList.add("cpu-press");
+            setTimeout(function () {
+              btn.classList.remove("cpu-press");
+              if (resolved) { return; }
+              answer("p2", pick, btn);
+              if (!resolved && Object.keys(wrongUsed.p2).length < 3) {
+                scheduleCpu(1200 + Math.random() * 1800);
+              }
+            }, 280);
+          }
+        }
+
+        /* ---------- 結果 ---------- */
+        function showResult() {
+          clearTimers();
+          el.finalP1.textContent = scores.p1;
+          el.finalP2.textContent = scores.p2;
+          el.finalWhoP2.textContent = p2Name();
+          var wt = el.winnerText;
+          if (scores.p1 > scores.p2) {
+            wt.textContent = "1Pの かち！";
+            wt.className = "winner-text win-p1";
+          } else if (scores.p2 > scores.p1) {
+            wt.textContent = p2Name() + "の かち！";
+            wt.className = "winner-text win-p2";
+          } else {
+            wt.textContent = "ひきわけ";
+            wt.className = "winner-text";
+          }
+          show("result");
+          ensureAudio();
+          sndFanfare();
+        }
+
+        /* ---------- ボタン ---------- */
+        document.getElementById("btn-solo").addEventListener("click", function () {
+          ensureAudio();
+          startGame("solo");
+        });
+        document.getElementById("btn-duo").addEventListener("click", function () {
+          ensureAudio();
+          startGame("duo");
+        });
+        document.getElementById("btn-again").addEventListener("click", function () {
+          ensureAudio();
+          startGame(mode);
+        });
+        document.getElementById("btn-tomode").addEventListener("click", function () {
+          clearTimers();
+          show("start");
+        });
+      })();
+    </script>
+  </body>
+</html>
